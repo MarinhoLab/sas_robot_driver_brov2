@@ -159,8 +159,11 @@ int main(int argc, char** argv)
     	configuration.v_bus = batt_voltage;
     	configuration.fwd_thrust_curve_coeffs = fwd_thrust_curve_coeffs;
     	configuration.rev_thrust_curve_coeffs = rev_thrust_curve_coeffs;
-    	if (configuration.fwd_thrust_curve_coeffs.size() != 5 || configuration.rev_thrust_curve_coeffs.size() != 5)
-			throw std::runtime_error("thrust_curve_coefficients must have length 5.");
+        if (configuration.pwm_mapping == "bivariate" &&
+           (configuration.fwd_thrust_curve_coeffs.size() != 14 || configuration.rev_thrust_curve_coeffs.size() != 14))
+        {
+            throw std::runtime_error("thrust_curve_coefficients must have length 14 for bivariate PWM mapping.");
+        }
 
         // Prepare thruster_configs to be populated
         configuration.thruster_configs.clear();

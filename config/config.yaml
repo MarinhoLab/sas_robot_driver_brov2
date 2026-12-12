@@ -66,9 +66,6 @@ brov2_sim_1:
     "tam.ry": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     "tam.rz": [0.16405, -0.16405, -0.17112, 0.17112, 0.0, 0.0]
 
-    fwd_thrust_curve_coeffs: [1607.0, 14.6053, -4.2, -0.0658, -0.2837]
-    rev_thrust_curve_coeffs: [1402.3, 19.0531, 3.6267, 0.1016, -0.399]
-
     rc_override_topic: "/mavros/rc/override"
     param_service_name: "/mavros/param/set_parameters"
 
@@ -139,9 +136,6 @@ brov2_heavy_sim_1:
     "tam.rx": [0.0, 0.0, 0.0, 0.0, 0.215, -0.215, 0.215, -0.215]
     "tam.ry": [0.0, 0.0, 0.0, 0.0, -0.118, -0.118, 0.118, 0.118]
     "tam.rz": [0.16405, -0.16405, -0.17112, 0.17112, 0.0, 0.0, 0.0, 0.0]
-
-    fwd_thrust_curve_coeffs: [1607.0, 14.6053, -4.2, -0.0658, -0.2837]
-    rev_thrust_curve_coeffs: [1402.3, 19.0531, 3.6267, 0.1016, -0.399]
 
     rc_override_topic: "/mavros/rc/override"
     param_service_name: "/mavros/param/set_parameters"
