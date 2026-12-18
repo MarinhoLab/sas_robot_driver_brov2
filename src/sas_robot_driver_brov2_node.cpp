@@ -122,8 +122,11 @@ int main(int argc, char** argv)
         sas::get_ros_parameter(node, "thruster_deadband_pwm", thruster_deadband_pwm);
         sas::get_ros_parameter(node, "servo_function_params", servo_function_params);
         sas::get_ros_parameter(node, "servo_function_values", servo_function_values);
-        sas::get_ros_parameter(node, "fwd_thrust_curve_coeffs", fwd_thrust_curve_coeffs);
-        sas::get_ros_parameter(node, "rev_thrust_curve_coeffs", rev_thrust_curve_coeffs);
+        if (configuration.pwm_mapping == "bivariate")
+        {
+            sas::get_ros_parameter(node, "fwd_thrust_curve_coeffs", fwd_thrust_curve_coeffs);
+            sas::get_ros_parameter(node, "rev_thrust_curve_coeffs", rev_thrust_curve_coeffs);
+        }
 
         sas::get_ros_parameter(node, "tam.x", x);
         sas::get_ros_parameter(node, "tam.y", y);
