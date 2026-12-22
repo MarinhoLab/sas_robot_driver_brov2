@@ -20,7 +20,9 @@ curves, and publishes `mavros_msgs/OverrideRCIn` on the RC override topic
   - `driver_thruster_mapping.hpp` - thruster force to PWM mapping
 - `src/` - `sas_robot_driver_brov2.cpp`, `driver_thruster_mapping.cpp`, and the
   node entry point `sas_robot_driver_brov2_node.cpp` (declares the ROS parameters)
-- `launch/` - `brov2_launch.py` and `brov2_heavy_launch.py` (all parameters: TAM, PWM limits, thrust curves, MAVROS topics)
+- `config/config.yaml` - all parameters (TAM, PWM limits, thrust curves, MAVROS topics) of the real and the simulated vehicles
+- `launch/` - `brov2_launch.py` and `brov2_heavy_launch.py`; the argument `name` selects the parameters
+- `test/` - tests with a stand-in for MAVROS (see "Build, run, verify")
 - `scripts/driver_wrench_example.py` - example that sends wrenches through the SAS client
 - `docker/` - Dockerfile and compose file (host networking, same `ROS_DOMAIN_ID` as Blue)
 - `.agents/` - helper scripts for agents: `launch_blue.sh`, `record.py`, `make_gif.sh` (see "Re-creating the simulation video"), `fake_fcu.py`, `mavros_wrench_test.py`, `test_mavros.sh` (see "Headless MAVROS integration test")
@@ -36,9 +38,15 @@ generates the `.deb` from `package.xml` through bloom.
 
 ## Build, run, verify
 
-There is no automated test suite. Build inside a SAS jazzy workspace with
-`colcon build`, then run the simulation as described in the `README.md` (Blue
-simulator plus `ros2 launch sas_robot_driver_brov2 brov2_launch.py`).
+Build inside a SAS jazzy workspace with `colcon build` and run the tests with
+`colcon test`. They need neither a vehicle nor a simulation. The CI does the
+same, and repeats the tests with sanitizers:
+
+```bash
+docker compose -f docker/compose.test.yml up --build --abort-on-container-failure
+```
+
+To see a vehicle move, run the simulation as described in the `README.md`.
 
 ## Documentation
 
@@ -105,7 +113,7 @@ Wait about 2 minutes, then check that `ros2 topic echo /mavros/state --once` (in
 cd docker
 docker compose up -d
 docker compose exec -d sas bash -lc 'source /opt/ros/jazzy/setup.bash; source /root/ros2_ws/install/setup.bash; \
-  ros2 launch sas_robot_driver_brov2 brov2_launch.py > /tmp/sas.log 2>&1'
+  ros2 launch sas_robot_driver_brov2 brov2_launch.py name:=brov2_sim_1 > /tmp/sas.log 2>&1'
 
 # The vehicle starts disarmed; it ignores RC overrides until armed
 docker exec blue-sim bash -lc 'source /opt/ros/jazzy/setup.bash; \
@@ -118,7 +126,7 @@ docker exec blue-sim bash -lc 'source /opt/ros/jazzy/setup.bash; \
 Usage: `python3 record.py <out.mp4> <seconds>`.
 
 Copy the recorder into the container, start it, then run the wrench test (it takes about two minutes).
-The script connects to `brov2_1` by default, so it can be run directly (pass `brov2_heavy_1` for the heavy launch):
+The script needs the name of the driver's node (`brov2_heavy_sim_1` for the heavy vehicle):
 
 ```bash
 docker cp .agents/record.py blue-sim:/tmp/record.py
@@ -126,7 +134,7 @@ docker exec -d blue-sim bash -lc 'source /opt/ros/jazzy/setup.bash; python3 /tmp
 
 cd docker
 docker compose exec -T sas bash -lc 'source /opt/ros/jazzy/setup.bash; source /root/ros2_ws/install/setup.bash; \
-  ros2 run sas_robot_driver_brov2 driver_wrench_example.py'
+  ros2 run sas_robot_driver_brov2 driver_wrench_example.py brov2_sim_1'
 ```
 
 The `.mp4` is only finalized when the recorder exits, so wait for `/tmp/rec.log` to print `frames <N>`

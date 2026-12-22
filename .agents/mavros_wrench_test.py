@@ -117,6 +117,12 @@ def main():
     rclpy.init(args=None)
     node = WrenchStepper(args.prefix, args.rate)
     logf = open("/tmp/wrench_log.jsonl", "w")
+    # The driver stops when there is no wrench for 0.2 s. While this node still discovers the topics of MAVROS, sending
+    # can take longer than that, so start later. The driver waits for the first wrench.
+    while node.pub.get_subscription_count() < 2:
+        time.sleep(0.1)
+    time.sleep(2.0)
+
     zero = [0.0] * 6
     fwd = [args.force] + [0.0] * 5
     try:

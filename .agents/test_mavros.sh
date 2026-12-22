@@ -2,7 +2,7 @@
 # Headless MAVROS integration test: fake_fcu.py + mavros + driver + wrench
 # test, no Blue/Gazebo needed. Run inside the SAS container (docker compose
 # up -d && docker compose exec sas bash) from the package root:
-#   bash .agents/test_mavros.sh [node_name]   (default: brov2_1)
+#   bash .agents/test_mavros.sh [node_name]   (one of config/config.yaml, default: brov2_1)
 #
 # The driver starts alongside MAVROS on purpose: MAVROS refuses parameters
 # until it has fetched the FCU parameter list (~10 s after connecting), so a
@@ -54,7 +54,7 @@ done
 
 model=brov2
 case "$node_name" in brov2_heavy*) model=brov2_heavy;; esac
-ros2 launch sas_robot_driver_brov2 "${model}_launch.py" > "$TMP/driver.out" 2>&1 &
+ros2 launch sas_robot_driver_brov2 "${model}_launch.py" name:="$node_name" > "$TMP/driver.out" 2>&1 &
 
 initialized=0
 for _ in $(seq 1 60); do
@@ -63,7 +63,8 @@ for _ in $(seq 1 60); do
 done
 [ "$initialized" = 1 ] || { echo "[test] FAIL: driver never initialized (see $TMP/driver.out)"; kill_all; exit 2; }
 
-python3 .agents/mavros_wrench_test.py "$node_name" --fcu-log "$TMP/fcu_log.jsonl"
+# With less force, the linear mapping of the simulated vehicles changes the PWM by less than the test's tolerance.
+python3 .agents/mavros_wrench_test.py "$node_name" --force 10 --fcu-log "$TMP/fcu_log.jsonl"
 rc=$?
 
 kill_all

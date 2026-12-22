@@ -68,7 +68,8 @@ class FakeFCU:
                 self.link.mav.heartbeat_send(
                     mavutil.mavlink.MAV_TYPE_SUBMARINE,
                     mavutil.mavlink.MAV_AUTOPILOT_ARDUPILOTMEGA,
-                    19,
+                    # The driver only sends thrust to an armed vehicle.
+                    19 | mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED,
                     0,
                     mavutil.mavlink.MAV_STATE_ACTIVE,
                 )
