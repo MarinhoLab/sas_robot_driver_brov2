@@ -52,18 +52,18 @@ public:
     Eigen::VectorXd last_pwm_;
     Eigen::VectorXd last_tau_;
 
-	double battery_voltage{std::numeric_limits<double>::quiet_NaN()};
+    double battery_voltage{std::numeric_limits<double>::quiet_NaN()};
 
     std::shared_ptr<rclcpp::Node>
         node;  // defines node as a Impl member variable and it points to the ROS object -> rclcpp::Node
-	std::chrono::steady_clock::time_point last_state_time{};
+    std::chrono::steady_clock::time_point last_state_time{};
     std::shared_ptr<rclcpp::Publisher<mavros_msgs::msg::OverrideRCIn>>
         override_rc_pub;  //multiple things can own/point to the object
     std::unique_ptr<realtime_tools::RealtimePublisher<mavros_msgs::msg::OverrideRCIn>>
         rt_override_rc_pub;  // only one owner
     rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_params_client;
     rclcpp::Subscription<mavros_msgs::msg::State>::SharedPtr mavros_state_sub;
-	rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub;
+    rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub;
 
     Impl() {}
 };
@@ -142,13 +142,19 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
     // Process MAVROS callbacks, check for new ROS2 messages
     rclcpp::spin_some(impl_->node);
 
-    const bool state_fresh = impl_->state_received && (std::chrono::steady_clock::now() - impl_->last_state_time < std::chrono::seconds(2));
+    const bool state_fresh =
+        impl_->state_received && (std::chrono::steady_clock::now() - impl_->last_state_time < std::chrono::seconds(2));
     const bool allow_thrust = impl_->mavros_connected && impl_->mavros_armed && state_fresh;
 
     // 1 - Input check: tau must be 6D
     if (tau.size() != 6)
     {
         throw std::runtime_error("Incorrect vector size in RobotDriverBrov2::set_target_joint_torques");
+    }
+    // The PWM for NaN would be 0, which tells MAVROS to release the channels.
+    if (!tau.allFinite())
+    {
+        throw std::runtime_error("The wrench has to be finite in RobotDriverBrov2::set_target_joint_torques");
     }
     impl_->last_tau_ = tau;
 
@@ -158,7 +164,7 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
         throw std::runtime_error("RC override publisher not ready.");
     }
 
-	// Get battery voltage for PWM mapping
+    // Get battery voltage for PWM mapping
     double V = configuration_.v_bus;
 
     if (configuration_.use_battery_telemetry && configuration_.pwm_mapping == "bivariate")
@@ -173,7 +179,6 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
     if (impl_->B_pinv.rows() != N || impl_->B_pinv.cols() != 6)
         throw std::runtime_error("Allocation matrix pseudoinverse not initialized or wrong size");
 
-
     Eigen::VectorXd f = impl_->B_pinv * tau;  // thruster force
 
     // 4 -  Publish pwm overrides to corresponding RC channel
@@ -186,7 +191,7 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
             const auto& cfg =
                 configuration_.thruster_configs[i];  // makes cfg refer to the configuration data for thruster i
 
-			const double Fi = std::clamp(f(i), cfg.f_min, cfg.f_max);
+            const double Fi = std::clamp(f(i), cfg.f_min, cfg.f_max);
 
             double pwm;
 
@@ -196,9 +201,9 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
             }
             else if (configuration_.pwm_mapping == "bivariate")
             {
-                pwm = force_to_pwm_bivariate(Fi, V,
-                    configuration_.fwd_thrust_curve_coeffs, configuration_.rev_thrust_curve_coeffs,
-                    cfg.neutral_pwm, cfg.deadband_pwm, cfg.min_pwm, cfg.max_pwm);
+                pwm = force_to_pwm_bivariate(Fi, V, configuration_.fwd_thrust_curve_coeffs,
+                                             configuration_.rev_thrust_curve_coeffs, cfg.neutral_pwm, cfg.deadband_pwm,
+                                             cfg.min_pwm, cfg.max_pwm);
             }
             else
             {
@@ -240,17 +245,14 @@ void RobotDriverBrov2::connect()
     if (configuration_.use_battery_telemetry)
     {
         impl_->battery_sub = impl_->node->create_subscription<sensor_msgs::msg::BatteryState>(
-                "/mavros/battery",
-                rclcpp::SensorDataQoS(),
-                [this](sensor_msgs::msg::BatteryState::SharedPtr msg)
+            "/mavros/battery", rclcpp::SensorDataQoS(),
+            [this](sensor_msgs::msg::BatteryState::SharedPtr msg)
+            {
+                if (msg->present && std::isfinite(msg->voltage) && msg->voltage > 0.0)
                 {
-                    if (msg->present &&
-                        std::isfinite(msg->voltage) &&
-                        msg->voltage > 0.0)
-                    {
-                        impl_->battery_voltage = msg->voltage;
-                    }
-                });
+                    impl_->battery_voltage = msg->voltage;
+                }
+            });
     }
 
     // 2-  Create the RC override publisher + wrap it in a realtime safe publisher
@@ -282,20 +284,20 @@ void RobotDriverBrov2::connect()
 
     // Check MAVROS connection to ArduSub
     impl_->mavros_state_sub = impl_->node->create_subscription<mavros_msgs::msg::State>(
-            "/mavros/state",
-            rclcpp::SensorDataQoS(),
-            [this](mavros_msgs::msg::State::SharedPtr msg) {
-                impl_->mavros_connected = msg->connected;
-                impl_->mavros_armed = msg->armed;
-                impl_->last_state_time = std::chrono::steady_clock::now();
-                impl_->state_received = true;
-            });
+        "/mavros/state", rclcpp::SensorDataQoS(),
+        [this](mavros_msgs::msg::State::SharedPtr msg)
+        {
+            impl_->mavros_connected = msg->connected;
+            impl_->mavros_armed = msg->armed;
+            impl_->last_state_time = std::chrono::steady_clock::now();
+            impl_->state_received = true;
+        });
 
     // Wait for MAVROS connection
     const auto start = std::chrono::steady_clock::now();
 
     while (rclcpp::ok() && !shutdown_signaler_->should_shutdown() && !impl_->mavros_connected &&
-       std::chrono::steady_clock::now() - start < std::chrono::seconds(10))
+           std::chrono::steady_clock::now() - start < std::chrono::seconds(10))
     {
         rclcpp::spin_some(impl_->node);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
@@ -343,7 +345,7 @@ void RobotDriverBrov2::initialize()
             request->parameters.push_back(param);                   // Put that instruction into request
         }
 
-		if (configuration_.set_battery_voltage)
+        if (configuration_.set_battery_voltage)
         {
             rcl_interfaces::msg::Parameter batt_param;
             batt_param.name = configuration_.sim_batt_voltage_param;
@@ -360,17 +362,15 @@ void RobotDriverBrov2::initialize()
             rclcpp::FutureReturnCode::SUCCESS)
         {
             auto response = future.get();
-            const size_t expected_results = configuration_.thruster_configs.size() +
-                (configuration_.set_battery_voltage ? 1u : 0u);
+            const size_t expected_results =
+                configuration_.thruster_configs.size() + (configuration_.set_battery_voltage ? 1u : 0u);
             bool all_accepted = response->results.size() == expected_results;
-            for (const auto & result : response->results)
+            for (const auto& result : response->results)
             {
                 if (!result.successful)
                 {
                     all_accepted = false;
-                    RCLCPP_WARN(impl_->node->get_logger(),
-                        "MAVROS rejected parameter set: %s",
-                        result.reason.c_str());
+                    RCLCPP_WARN(impl_->node->get_logger(), "MAVROS rejected parameter set: %s", result.reason.c_str());
                 }
             }
 
@@ -379,8 +379,7 @@ void RobotDriverBrov2::initialize()
                 // MAVROS refuses parameters until it has fetched the FCU
                 // parameter list (~10 s after connecting). Retry until it
                 // actually applies them instead of assuming success.
-                RCLCPP_WARN(impl_->node->get_logger(),
-                    "Parameters not accepted yet, retrying...");
+                RCLCPP_WARN(impl_->node->get_logger(), "Parameters not accepted yet, retrying...");
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 continue;
             }
@@ -455,7 +454,14 @@ void RobotDriverBrov2::deinitialize()
     if (!impl_->initialized)  // If never initialized, then there’s nothing to shut down
         return;
 
-    //  Send neutral
+    //  Send neutral. The thread of the publisher can still be busy with the last thrust, and neutral has to be after it.
+    const auto start = std::chrono::steady_clock::now();
+    bool locked = impl_->rt_override_rc_pub->trylock();
+    while (!locked && std::chrono::steady_clock::now() - start < std::chrono::seconds(1))
+    {
+        std::this_thread::sleep_for(std::chrono::microseconds(100));
+        locked = impl_->rt_override_rc_pub->trylock();
+    }
     impl_->rt_override_rc_pub->msg_.channels.fill(mavros_msgs::msg::OverrideRCIn::CHAN_NOCHANGE);  // override nothing
 
     for (int i = 0; i < static_cast<int>(configuration_.thruster_configs.size()); ++i)
@@ -471,6 +477,19 @@ void RobotDriverBrov2::deinitialize()
     }
 
     impl_->override_rc_pub->publish(impl_->rt_override_rc_pub->msg_);
+    if (locked)
+        impl_->rt_override_rc_pub->unlock();
+
+    // MAVROS can lose a message whose publisher ends right after sending it, so wait until it has this one.
+    try
+    {
+        if (!impl_->override_rc_pub->wait_for_all_acked(std::chrono::seconds(1)))
+            RCLCPP_WARN(impl_->node->get_logger(), "MAVROS did not confirm the neutral command.");
+    }
+    catch (const std::exception& e)
+    {
+        RCLCPP_WARN_STREAM(impl_->node->get_logger(), "Could not wait for the neutral command: " << e.what());
+    }
     impl_->motor_on = false;
     impl_->initialized = false;
 

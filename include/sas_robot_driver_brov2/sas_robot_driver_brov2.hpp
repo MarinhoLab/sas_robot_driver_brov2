@@ -66,16 +66,16 @@ struct RobotDriverBrov2Configuration
     std::vector<double> fwd_thrust_curve_coeffs;   ///< Forward thrust curve coefficients
     std::vector<double> rev_thrust_curve_coeffs;   ///< Reverse thrust curve coefficients
 
-    std::string pwm_mapping;                                         ///< Thrust-to-PWM mapping method (linear or bivariate)
-    std::string rc_override_topic{"mavros/rc/override"};             ///< Topic the RC override is published to
-    std::string node_name_prefix{"sas_thruster_node"};               ///< Prefix of the internal node name
+    std::string pwm_mapping;                              ///< Thrust-to-PWM mapping method (linear or bivariate)
+    std::string rc_override_topic{"mavros/rc/override"};  ///< Topic the RC override is published to
+    std::string node_name_prefix{"sas_thruster_node"};    ///< Prefix of the internal node name
     std::string param_service_name{"/mavros/param/set_parameters"};  ///< MAVROS parameter service
     std::string sim_batt_voltage_param{"SIM_BATT_VOLTAGE"};          ///< Simulated battery voltage parameter
 
     double v_bus;  ///< Bus (battery) voltage
 
-	bool set_battery_voltage{false};
-	bool use_battery_telemetry{false};
+    bool set_battery_voltage{false};
+    bool use_battery_telemetry{false};
 
     Eigen::MatrixXd B;  ///< Thruster allocation matrix (6 x number of thrusters)
 };
@@ -131,7 +131,7 @@ public:
     /**
      * @brief Command a 6D wrench, which is allocated to the thrusters and sent as PWM.
      * @param tau The desired 6D wrench.
-     * @throws std::runtime_error if not connected/initialized or if tau is not 6D.
+     * @throws std::runtime_error if not connected/initialized, or if tau is not 6D or not finite.
      */
     void set_target_joint_torques(const Eigen::VectorXd& tau) override;
 

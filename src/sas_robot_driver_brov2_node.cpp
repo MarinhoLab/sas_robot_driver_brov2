@@ -68,20 +68,21 @@ int main(int argc, char** argv)
 
     // Listens for new wrench messages from controller
     auto wrench_watchdog_sub = node->create_subscription<std_msgs::msg::Float64MultiArray>(
-            prefix + "/set/target_joint_forces", 1,
-            [watchdog_pub](const std_msgs::msg::Float64MultiArray::SharedPtr msg)
-            {
-                if (msg->data.size() != 6 || !std::all_of(msg->data.begin(), msg->data.end(), [](double x) { return std::isfinite(x); }))
-                    return;
+        prefix + "/set/target_joint_forces", 1,
+        [watchdog_pub](const std_msgs::msg::Float64MultiArray::SharedPtr msg)
+        {
+            if (msg->data.size() != 6 ||
+                !std::all_of(msg->data.begin(), msg->data.end(), [](double x) { return std::isfinite(x); }))
+                return;
 
-                sas_msgs::msg::WatchdogTrigger trigger;
-                trigger.header.stamp = rclcpp::Clock(RCL_SYSTEM_TIME).now();
-                trigger.status = true;
-                trigger.period_in_seconds = 0.2;
-                trigger.maximum_acceptable_delay_in_seconds = 0.1;
+            sas_msgs::msg::WatchdogTrigger trigger;
+            trigger.header.stamp = rclcpp::Clock(RCL_SYSTEM_TIME).now();
+            trigger.status = true;
+            trigger.period_in_seconds = 0.2;
+            trigger.maximum_acceptable_delay_in_seconds = 0.1;
 
-                watchdog_pub->publish(trigger);
-            });
+            watchdog_pub->publish(trigger);
+        });
 
     try
     {
@@ -105,12 +106,12 @@ int main(int argc, char** argv)
         std::vector<double> x, y, z, rx, ry, rz;
         std::vector<std::string> servo_function_params;
 
-    	// Reads ros2 parameters into c++ variables
-		sas::get_ros_parameter(node, "pwm_mapping", configuration.pwm_mapping);
-		sas::get_ros_parameter(node, "rc_override_topic", configuration.rc_override_topic);
-		sas::get_ros_parameter(node, "param_service_name", configuration.param_service_name);
-		sas::get_ros_parameter(node, "set_battery_voltage", configuration.set_battery_voltage);
-		sas::get_ros_parameter(node, "use_battery_telemetry", configuration.use_battery_telemetry);
+        // Reads ros2 parameters into c++ variables
+        sas::get_ros_parameter(node, "pwm_mapping", configuration.pwm_mapping);
+        sas::get_ros_parameter(node, "rc_override_topic", configuration.rc_override_topic);
+        sas::get_ros_parameter(node, "param_service_name", configuration.param_service_name);
+        sas::get_ros_parameter(node, "set_battery_voltage", configuration.set_battery_voltage);
+        sas::get_ros_parameter(node, "use_battery_telemetry", configuration.use_battery_telemetry);
 
         sas::get_ros_parameter(node, "batt_voltage", batt_voltage);
         sas::get_ros_parameter(node, "thruster_channels", thruster_channels);
@@ -138,7 +139,8 @@ int main(int argc, char** argv)
         // Validate equal lengths
         const size_t n = thruster_channels.size();
         if (thruster_neutral_pwm.size() != n || thruster_min_pwm.size() != n || thruster_max_pwm.size() != n ||
-            servo_function_params.size() != n)
+            thruster_min_force.size() != n || thruster_max_force.size() != n || thruster_deadband_pwm.size() != n ||
+            servo_function_params.size() != n || servo_function_values.size() != n)
         {
             throw std::runtime_error("Thruster parameter arrays must have the same length.");
         }
@@ -152,18 +154,17 @@ int main(int argc, char** argv)
         }
 
         // Validate PWM mapping method
-        if (configuration.pwm_mapping != "linear" &&
-            configuration.pwm_mapping != "bivariate")
+        if (configuration.pwm_mapping != "linear" && configuration.pwm_mapping != "bivariate")
         {
             throw std::invalid_argument("Unsupported PWM mapping method.");
         }
 
-		// Read curve coefficients
-    	configuration.v_bus = batt_voltage;
-    	configuration.fwd_thrust_curve_coeffs = fwd_thrust_curve_coeffs;
-    	configuration.rev_thrust_curve_coeffs = rev_thrust_curve_coeffs;
+        // Read curve coefficients
+        configuration.v_bus = batt_voltage;
+        configuration.fwd_thrust_curve_coeffs = fwd_thrust_curve_coeffs;
+        configuration.rev_thrust_curve_coeffs = rev_thrust_curve_coeffs;
         if (configuration.pwm_mapping == "bivariate" &&
-           (configuration.fwd_thrust_curve_coeffs.size() != 14 || configuration.rev_thrust_curve_coeffs.size() != 14))
+            (configuration.fwd_thrust_curve_coeffs.size() != 14 || configuration.rev_thrust_curve_coeffs.size() != 14))
         {
             throw std::runtime_error("thrust_curve_coefficients must have length 14 for bivariate PWM mapping.");
         }
