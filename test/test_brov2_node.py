@@ -162,6 +162,7 @@ class Program:
 
     def __init__(self, folder, *command):
         self.log = folder / f"{time.monotonic_ns()}.log"
+        self.command = " ".join(str(x) for x in command)
         with self.log.open("w") as output:
             self.process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
 
@@ -181,7 +182,7 @@ class Program:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(self.process.pid, signal.SIGKILL)
         self.process.wait()
-        print(f"=== {' '.join(str(x) for x in self.process.args)}\n{self.output()}")
+        print(f"=== {self.command}\n{self.output()}")
 
 
 @pytest.fixture(scope="module")
@@ -248,7 +249,7 @@ class Controller:
 
     def stop(self):
         """End the connection to the driver, because it accepts only one controller."""
-        self.client = self.node = None
+        del self.client, self.node
 
     def send(self, wrench):
         self.client.send_target_joint_forces(np.array(wrench, dtype=float))
@@ -369,15 +370,15 @@ def test_refused_parameters(launch, control, mavros):
 
 @pytest.mark.parametrize("connected", [None, False], ids=["no MAVROS", "MAVROS without a vehicle"])
 def test_ctrl_c_while_connecting(launch, connected, request):
-    if connected is not None:
-        mavros = request.getfixturevalue("mavros")
+    mavros = None if connected is None else request.getfixturevalue("mavros")
+    if mavros is not None:
         mavros.state = READY | {"connected": connected}
     driver = launch("brov2_1")
     wait_until(lambda: "Waiting for /mavros/param/set_parameters" in driver.output(), driver)
     time.sleep(0.5)
     assert driver.ctrl_c() == 0
     assert "process has finished cleanly" in driver.output()
-    if connected is not None:
+    if mavros is not None:
         assert not mavros.overrides
 
 
