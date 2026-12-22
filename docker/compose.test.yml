@@ -1,0 +1,21 @@
+# The tests, as in the CI. compose.yml is for working with the simulation.
+#
+# The second half repeats the tests with the address and undefined behaviour sanitizers:
+# - Python is not built with them, so its tests need their runtime loaded first, and no leak checks.
+# - Eigen would use an allocator of its own, but the installed libraries hand over vectors that use malloc.
+services:
+  sas_robot_driver_brov2:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: /bin/bash -c "
+      cd /root/ros2_ws
+      && source install/setup.bash
+      && colcon test
+      && colcon test-result --verbose
+      && { [ -e /usr/lib/$(gcc -dumpmachine)/libasan.so.8 ] && [ -e /usr/lib/$(gcc -dumpmachine)/libubsan.so.1 ] || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasan8 libubsan1; }; }
+      && colcon build --build-base build_san --install-base install_san --cmake-args -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS=\"-fsanitize=address,undefined -fno-omit-frame-pointer -O1 -g -DEIGEN_MALLOC_ALREADY_ALIGNED=1\" -DCMAKE_EXE_LINKER_FLAGS=\"-fsanitize=address,undefined\" -DCMAKE_SHARED_LINKER_FLAGS=\"-fsanitize=address,undefined\"
+      && ( source install_san/setup.bash && export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+        && ASAN_OPTIONS=detect_leaks=1 colcon test --build-base build_san --install-base install_san --ctest-args -LE pytest
+        && LD_PRELOAD=\"$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libstdc++.so)\" ASAN_OPTIONS=detect_leaks=0 colcon test --build-base build_san --install-base install_san --ctest-args -L pytest
+        && colcon test-result --test-result-base build_san --verbose | grep -E \"Summary[:][ ][1-9][0-9]* tests, 0 errors, 0 failures\" )"

@@ -1,0 +1,17 @@
+name: Build
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: build
+        run: docker compose -f docker/compose.test.yml build
+
+      # Plain `docker compose up` exits 0 even when a container fails.
+      - name: run
+        run: docker compose -f docker/compose.test.yml up --abort-on-container-failure
