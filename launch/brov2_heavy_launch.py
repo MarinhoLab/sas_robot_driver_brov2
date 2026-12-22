@@ -45,13 +45,19 @@ def generate_launch_description():
             'config_file',
             default_value=os.path.join(get_package_share_directory('sas_robot_driver_brov2'), 'config', 'config.yaml')
         ),
+        DeclareLaunchArgument(
+            'name',
+            default_value='brov2_heavy_1',
+            description='The name of the node, which selects its parameters in config_file. '
+                        'The simulated vehicle has other parameters: brov2_heavy_sim_1'
+        ),
 
         Node(
             package='sas_robot_driver_brov2',
             executable='sas_robot_driver_brov2_node',
             output='screen',
             emulate_tty=True,
-            name='brov2_heavy_1',
+            name=LaunchConfiguration('name'),
             parameters=[config_file]
         )
     ])

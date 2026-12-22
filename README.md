@@ -41,10 +41,14 @@ docker compose exec sas bash
 Then launch the driver for the simulated vehicle:
 
 ```bash
-ros2 launch sas_robot_driver_brov2 <model>_launch.py
+ros2 launch sas_robot_driver_brov2 <model>_launch.py name:=<model>_sim_1
 ```
 
 Replace `<model>` with `brov2` or `brov2_heavy`.
+
+The name of the node selects its parameters in `config/config.yaml`. The thrusters of the simulated vehicles are not
+arranged like those of the real ones, so with the default name, which is for the real vehicle, the simulated one does not
+follow the commands.
 
 > [!NOTE]
 > MAVROS provides the ROS 2 interface to ArduSub. To verify that this communication is active, run:
@@ -60,15 +64,11 @@ Confirm that the output contains: `connected: true` and `armed: true`
 Run the wrench testing script:
  
 ```bash
-ros2 run sas_robot_driver_brov2 driver_wrench_example.py
+ros2 run sas_robot_driver_brov2 driver_wrench_example.py brov2_sim_1
 ```
 
-The script connects to the driver node `brov2_1` (started by `brov2_launch.py`) by default.
-For the heavy vehicle, pass the node name of `brov2_heavy_launch.py`:
-
-```bash
-ros2 run sas_robot_driver_brov2 driver_wrench_example.py brov2_heavy_1
-```
+The argument is the name of the driver's node, so it is `brov2_heavy_sim_1` for the simulated heavy vehicle. Without it,
+the script connects to `brov2_1`, the real vehicle.
 
 Onboard camera of the simulated BlueROV2 while `driver_wrench_example.py` runs (shown at 3x speed).
 
@@ -92,7 +92,10 @@ The per-thruster arrays must all have the same length, equal to the number of th
 |---------------------------------------------------------|--------------------|-------------------------------------------------------------------------|
 | `rc_override_topic`                                     | string             | Topic to which the RC override is published (e.g. `mavros/rc/override`) |
 | `param_service_name`                                    | string             | MAVROS parameter service (e.g. `/mavros/param/set_parameters`)          |
+| `pwm_mapping`                                           | string             | `linear`, or `bivariate` for the thrust curves                          |
 | `batt_voltage`                                          | double             | Bus (battery) voltage                                                   |
+| `use_battery_telemetry`                                 | bool               | With `bivariate`, use the voltage in `/mavros/battery` when there is one |
+| `set_battery_voltage`                                   | bool               | Set `batt_voltage` in the simulation (`SIM_BATT_VOLTAGE`)               |
 | `thread_sampling_time_sec`                              | double             | Sampling period of the control-loop thread                              |
 | `thruster_channels`                                     | array of int       | RC channel (1-based) of each thruster                                   |
 | `thruster_neutral_pwm`                                  | array of int       | PWM sent when each thruster is stopped                                  |
@@ -101,5 +104,5 @@ The per-thruster arrays must all have the same length, equal to the number of th
 | `thruster_deadband_pwm`                                 | array of double    | PWM deadband of each thruster                                           |
 | `servo_function_params`                                 | array of string    | ArduSub parameter of each thruster (e.g. `SERVO1_FUNCTION`)             |
 | `servo_function_values`                                 | array of int       | Value set for each servo function (`1` is RC passthrough)               |
-| `fwd_thrust_curve_coeffs` / `rev_thrust_curve_coeffs`   | array of 5 doubles | Thrust curve coefficients                                               |
+| `fwd_thrust_curve_coeffs` / `rev_thrust_curve_coeffs`   | array of 14 doubles | Thrust curve coefficients for 12 V to 18 V, only with `bivariate`      |
 | `tam.x`, `tam.y`, `tam.z`, `tam.rx`, `tam.ry`, `tam.rz` | array of double    | Rows of the 6 x N thruster allocation matrix                            |
