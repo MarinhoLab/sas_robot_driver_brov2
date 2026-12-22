@@ -33,20 +33,12 @@
 
 namespace sas
 {
-    double linear_poly(double F);
+double linear_poly(double F);
 
-    double bivariate_poly(double F, double V, const std::vector<double>& c);
+double bivariate_poly(double F, double V, const std::vector<double>& c);
 
-    double force_to_pwm_linear(double F,
-                            double min_pwm,
-                            double max_pwm);
+double force_to_pwm_linear(double F, double min_pwm, double max_pwm);
 
-    double force_to_pwm_bivariate(double F,
-                          double V,
-                          const std::vector<double>& fwd,
-                          const std::vector<double>& rev,
-                          int neutral_pwm,
-                          int deadband_pwm,
-                          double min_pwm,
-                          double max_pwm);
-}
+double force_to_pwm_bivariate(double F, double V, const std::vector<double>& fwd, const std::vector<double>& rev,
+                              int neutral_pwm, int deadband_pwm, double min_pwm, double max_pwm);
+}  // namespace sas
