@@ -70,6 +70,11 @@ ros2 run sas_robot_driver_brov2 driver_wrench_example.py brov2_sim_1
 The argument is the name of the driver's node, so it is `brov2_heavy_sim_1` for the simulated heavy vehicle. Without it,
 the script connects to `brov2_1`, the real vehicle.
 
+> [!IMPORTANT]
+> The driver stops, with the thrusters at neutral, when it gets no wrench for 0.2 s. It sends the watchdog signal itself,
+> so create the `RobotDriverClient` with `MODE_BLACKLIST_FLAG.WATCHDOG_CONTROL`, as in the script. If somebody else can
+> send that signal too, the driver ends.
+
 Onboard camera of the simulated BlueROV2 while `driver_wrench_example.py` runs (shown at 3x speed).
 
 ![BlueROV2 simulation driven by the SAS driver](media/brov2_wrench_sim.gif)
