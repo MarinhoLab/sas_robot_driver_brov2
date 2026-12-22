@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y \
     ros-jazzy-realtime-tools \
  && rm -rf /var/lib/apt/lists/*
 
-RUN apt-get update && sudo apt-get upgrade -y
+RUN apt-get update && sudo apt-get upgrade --with-new-pkgs -y
 RUN python3 -m pip install --upgrade dqrobotics quadprog --break-system-packages
 
 # Workspace location
