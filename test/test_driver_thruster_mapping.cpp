@@ -93,4 +93,21 @@ TEST(ThrusterMapping, ThrustCurveOfEachDirection)
     EXPECT_DOUBLE_EQ(pwm(-5.0, 1600.0, 1469.0), 1469.0);
 }
 
+TEST(ThrusterMapping, VoltageRangeOfTheThrustCurves)
+{
+    std::vector<double> curve(14, 0.0);
+    curve[2] = 100.0;  // The PWM is 100 times the voltage
+    const auto pwm = [&](const double force, const double voltage)
+    { return sas::force_to_pwm_bivariate(force, voltage, curve, curve, 1500, 30, 1100.0, 1900.0); };
+
+    for (const double force : {-5.0, 5.0})
+    {
+        EXPECT_DOUBLE_EQ(pwm(force, 14.0), 1400.0);
+        EXPECT_DOUBLE_EQ(pwm(force, 3.0), 1200.0);
+        EXPECT_DOUBLE_EQ(pwm(force, 11.9), 1200.0);
+        EXPECT_DOUBLE_EQ(pwm(force, 18.1), 1800.0);
+        EXPECT_DOUBLE_EQ(pwm(force, 50.0), 1800.0);
+    }
+}
+
 }  // namespace

@@ -37,7 +37,6 @@ double linear_poly(double F)
 
 double bivariate_poly(double F, double V, const std::vector<double>& c)
 {
-    // T200 data from 12V - 18V
     if (c.size() != 14)
         throw std::invalid_argument("poly43 requires 14 coefficients");
 
@@ -76,6 +75,9 @@ double force_to_pwm_bivariate(double F, double V, const std::vector<double>& fwd
 
     if (F < 0.0 && -F < force_deadband_rev_N)
         return static_cast<double>(neutral_pwm);
+
+    // The curves are fitted to T200 data from 12 V to 18 V. Far outside of it, they can even reverse the thruster.
+    V = std::clamp(V, 12.0, 18.0);
 
     double pwm = (F > 0.0) ? bivariate_poly(F, V, fwd) : bivariate_poly(F, V, rev);
 

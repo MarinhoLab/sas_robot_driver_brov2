@@ -98,7 +98,7 @@ The per-thruster arrays must all have the same length, equal to the number of th
 | `rc_override_topic`                                     | string             | Topic to which the RC override is published (e.g. `mavros/rc/override`) |
 | `param_service_name`                                    | string             | MAVROS parameter service (e.g. `/mavros/param/set_parameters`)          |
 | `pwm_mapping`                                           | string             | `linear`, or `bivariate` for the thrust curves                          |
-| `batt_voltage`                                          | double             | Bus (battery) voltage                                                   |
+| `batt_voltage`                                          | double             | Bus (battery) voltage. The thrust curves use at least 12 V and at most 18 V |
 | `use_battery_telemetry`                                 | bool               | With `bivariate`, use the voltage in `/mavros/battery` when there is one |
 | `set_battery_voltage`                                   | bool               | Set `batt_voltage` in the simulation (`SIM_BATT_VOLTAGE`)               |
 | `thread_sampling_time_sec`                              | double             | Sampling period of the control-loop thread                              |

@@ -313,13 +313,13 @@ def test_wrench(launch, control, mavros, name):
 
 
 def test_battery(launch, control, mavros):
-    """The driver uses the voltage of the battery, and ignores messages without one."""
+    """The driver uses the voltage of the battery within the range of the curves, and ignores messages without one."""
     vehicle = Vehicle("brov2_1")
     controller = control(vehicle.name, launch(vehicle.name))
     controller.send_until(lambda: mavros.overrides[-1] == vehicle.thrust(WRENCH))
-    for voltage in (12.5, 16.8):
+    for voltage, used in ((3.0, 12.0), (25.0, 18.0), (12.5, 12.5), (16.8, 16.8)):
         mavros.battery = {"present": True, "voltage": voltage}
-        controller.send_until(lambda v=voltage: mavros.overrides[-1] == vehicle.thrust(WRENCH, v))
+        controller.send_until(lambda v=used: mavros.overrides[-1] == vehicle.thrust(WRENCH, v))
     for battery in ({"present": False, "voltage": 12.5}, {"present": True, "voltage": 0.0},
                     {"present": True, "voltage": math.nan}):
         mavros.battery = battery
