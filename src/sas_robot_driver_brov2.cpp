@@ -245,7 +245,7 @@ void RobotDriverBrov2::connect()
     if (configuration_.use_battery_telemetry)
     {
         impl_->battery_sub = impl_->node->create_subscription<sensor_msgs::msg::BatteryState>(
-            "/mavros/battery", rclcpp::SensorDataQoS(),
+            configuration_.battery_topic, rclcpp::SensorDataQoS(),
             [this](sensor_msgs::msg::BatteryState::SharedPtr msg)
             {
                 if (msg->present && std::isfinite(msg->voltage) && msg->voltage > 0.0)
@@ -284,7 +284,7 @@ void RobotDriverBrov2::connect()
 
     // Check MAVROS connection to ArduSub
     impl_->mavros_state_sub = impl_->node->create_subscription<mavros_msgs::msg::State>(
-        "/mavros/state", rclcpp::SensorDataQoS(),
+        configuration_.state_topic, rclcpp::SensorDataQoS(),
         [this](mavros_msgs::msg::State::SharedPtr msg)
         {
             impl_->mavros_connected = msg->connected;

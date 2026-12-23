@@ -68,23 +68,23 @@ private:
     std::thread thread_;
 
 public:
-    Mavros()
+    explicit Mavros(const std::string& name = "/mavros")
     {
         service_ = node_->create_service<SetParameters>(
-            "/mavros/param/set_parameters",
+            name + "/param/set_parameters",
             [](const SetParameters::Request::SharedPtr request, SetParameters::Response::SharedPtr response)
             {
                 response->results.resize(request->parameters.size());
                 for (auto& result : response->results)
                     result.successful = true;
             });
-        subscription_ = node_->create_subscription<OverrideRCIn>("/mavros/rc/override", rclcpp::QoS(1000),
+        subscription_ = node_->create_subscription<OverrideRCIn>(name + "/rc/override", rclcpp::QoS(1000),
                                                                  [this](const OverrideRCIn& message)
                                                                  {
                                                                      std::scoped_lock lock(mutex_);
                                                                      overrides_.push_back(message);
                                                                  });
-        publisher_ = node_->create_publisher<State>("/mavros/state", rclcpp::QoS(10).transient_local());
+        publisher_ = node_->create_publisher<State>(name + "/state", rclcpp::QoS(10).transient_local());
         timer_ = node_->create_wall_timer(std::chrono::milliseconds(20),
                                           [this]()
                                           {
@@ -99,6 +99,9 @@ public:
 
     ~Mavros()
     {
+        // A cancel() before the start of spin() has no effect, and then the thread never ends
+        while (!executor_.is_spinning())
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
         executor_.cancel();
         thread_.join();
     }
@@ -201,6 +204,25 @@ TEST_F(RobotDriverBrov2Test, Order)
     for (const auto& message : overrides)
         EXPECT_TRUE(std::all_of(message.channels.begin() + 6, message.channels.end(),
                                 [](const int channel) { return channel == OverrideRCIn::CHAN_NOCHANGE; }));
+}
+
+TEST_F(RobotDriverBrov2Test, MavrosWithAnotherName)
+{
+    mavros_.reset();  // There is nothing at the default names any more
+    mavros_ = std::make_unique<Mavros>("/vehicle_2/mavros");
+    auto configuration = get_configuration();
+    configuration.rc_override_topic = "/vehicle_2/mavros/rc/override";
+    configuration.param_service_name = "/vehicle_2/mavros/param/set_parameters";
+    configuration.state_topic = "/vehicle_2/mavros/state";
+    driver_ = std::make_unique<sas::RobotDriverBrov2>(
+        configuration, std::make_shared<marinholab::sas::core::ShutdownSignaler>(&break_loops_));
+
+    driver_->connect();
+    driver_->initialize();
+    driver_->set_target_joint_torques(Eigen::VectorXd::Constant(6, 10.0));
+    const auto overrides = mavros_->wait_for_overrides(2);
+    ASSERT_EQ(overrides.size(), 2);
+    EXPECT_TRUE(all_thrusters_are(overrides[1], 1580));
 }
 
 TEST_F(RobotDriverBrov2Test, WrongTargets)

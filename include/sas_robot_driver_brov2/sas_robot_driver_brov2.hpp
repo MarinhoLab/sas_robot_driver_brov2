@@ -70,6 +70,8 @@ struct RobotDriverBrov2Configuration
     std::string rc_override_topic{"mavros/rc/override"};  ///< Topic the RC override is published to
     std::string node_name_prefix{"sas_thruster_node"};    ///< Prefix of the internal node name
     std::string param_service_name{"/mavros/param/set_parameters"};  ///< MAVROS parameter service
+    std::string state_topic{"/mavros/state"};                        ///< Topic of the state of MAVROS
+    std::string battery_topic{"/mavros/battery"};                    ///< Topic for use_battery_telemetry
     std::string sim_batt_voltage_param{"SIM_BATT_VOLTAGE"};          ///< Simulated battery voltage parameter
 
     double v_bus;  ///< Bus (battery) voltage

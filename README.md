@@ -58,6 +58,15 @@ follow the commands.
 > ```
 Confirm that the output contains: `connected: true` and `armed: true`
 
+The simulated vehicle starts disarmed, and then it does not move. If the output says `armed: false`, arm it:
+
+```bash
+ros2 service call /mavros/cmd/arming mavros_msgs/srv/CommandBool "{value: true}"
+```
+
+> [!CAUTION]
+> This enables the thrusters. Do not run it while MAVROS is connected to a real vehicle.
+
  
 ### 3. Test the driver
  
@@ -90,16 +99,18 @@ Onboard camera of the simulated BlueROV2 while `driver_wrench_example.py` runs (
 
 #### Parameters
 
-All parameters are **mandatory** and read with `sas::get_ros_parameter(...)`. If one is missing, the node throws and fails to start.
+All parameters except `state_topic` and `battery_topic` are **mandatory** and read with `sas::get_ros_parameter(...)`. If one is missing, the node throws and fails to start.
 The per-thruster arrays must all have the same length, equal to the number of thrusters.
 
 | Parameter                                               | Type               | Purpose                                                                 |
 |---------------------------------------------------------|--------------------|-------------------------------------------------------------------------|
 | `rc_override_topic`                                     | string             | Topic to which the RC override is published (e.g. `mavros/rc/override`) |
 | `param_service_name`                                    | string             | MAVROS parameter service (e.g. `/mavros/param/set_parameters`)          |
+| `state_topic`                                           | string             | Topic of the state of MAVROS. Optional, `/mavros/state` by default. The driver only starts when it says that the vehicle is connected |
+| `battery_topic`                                         | string             | Topic for `use_battery_telemetry`. Optional, `/mavros/battery` by default |
 | `pwm_mapping`                                           | string             | `linear`, or `bivariate` for the thrust curves                          |
 | `batt_voltage`                                          | double             | Bus (battery) voltage. The thrust curves use at least 12 V and at most 18 V |
-| `use_battery_telemetry`                                 | bool               | With `bivariate`, use the voltage in `/mavros/battery` when there is one |
+| `use_battery_telemetry`                                 | bool               | With `bivariate`, use the voltage in `battery_topic` when there is one |
 | `set_battery_voltage`                                   | bool               | Set `batt_voltage` in the simulation (`SIM_BATT_VOLTAGE`)               |
 | `thread_sampling_time_sec`                              | double             | Sampling period of the control-loop thread                              |
 | `thruster_channels`                                     | array of int       | RC channel (1-based) of each thruster                                   |

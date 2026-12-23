@@ -110,6 +110,9 @@ int main(int argc, char** argv)
         sas::get_ros_parameter(node, "pwm_mapping", configuration.pwm_mapping);
         sas::get_ros_parameter(node, "rc_override_topic", configuration.rc_override_topic);
         sas::get_ros_parameter(node, "param_service_name", configuration.param_service_name);
+        sas::get_ros_optional_parameter(node, "state_topic", configuration.state_topic, configuration.state_topic);
+        sas::get_ros_optional_parameter(node, "battery_topic", configuration.battery_topic,
+                                        configuration.battery_topic);
         sas::get_ros_parameter(node, "set_battery_voltage", configuration.set_battery_voltage);
         sas::get_ros_parameter(node, "use_battery_telemetry", configuration.use_battery_telemetry);
 
