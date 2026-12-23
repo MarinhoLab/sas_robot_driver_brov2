@@ -1,17 +1,23 @@
 name: Build
 
-on: [push, pull_request]
+on:
+  # A branch is checked when it has a pull request, or when started by hand.
+  push:
+    branches: [jazzy, lyrical]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read  # to skip what a pull request has already checked
+
+# A new push to a pull request replaces the run for the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: build
-        run: docker compose -f docker/compose.test.yml build
-
-      # Plain `docker compose up` exits 0 even when a container fails.
-      - name: run
-        run: docker compose -f docker/compose.test.yml up --abort-on-container-failure
+  sas_build_and_test:
+    uses: SmartArmStack/smart_arm_stack_ROS2/.github/workflows/sas-isolated-package-build.yml@jazzy
+    with:
+      compose_file: compose.test.yml
