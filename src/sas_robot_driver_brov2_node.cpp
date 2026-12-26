@@ -43,7 +43,9 @@
 /*********************************************
  * SIGNAL HANDLER
  * *******************************************/
-#include <signal.h>
+#include <csignal>
+// The signal handler can only reach a global variable.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 static std::atomic_bool kill_this_process(false);
 void sig_int_handler(int)
 {
@@ -69,7 +71,7 @@ int main(int argc, char** argv)
     // Listens for new wrench messages from controller
     auto wrench_watchdog_sub = node->create_subscription<std_msgs::msg::Float64MultiArray>(
         prefix + "/set/target_joint_forces", 1,
-        [watchdog_pub](const std_msgs::msg::Float64MultiArray::SharedPtr msg)
+        [watchdog_pub](const std_msgs::msg::Float64MultiArray::ConstSharedPtr& msg)
         {
             if (msg->data.size() != 6 ||
                 !std::all_of(msg->data.begin(), msg->data.end(), [](double x) { return std::isfinite(x); }))
@@ -91,7 +93,7 @@ int main(int argc, char** argv)
         sas::RobotDriverBrov2Configuration configuration;  // create an instance (object) of the struct
 
         // Temporary containers to read ROS params
-        double batt_voltage;
+        double batt_voltage = NAN;
 
         std::vector<int64_t> thruster_channels;
         std::vector<int64_t> thruster_neutral_pwm;
@@ -103,7 +105,12 @@ int main(int argc, char** argv)
         std::vector<double> thruster_deadband_pwm;
         std::vector<double> fwd_thrust_curve_coeffs;
         std::vector<double> rev_thrust_curve_coeffs;
-        std::vector<double> x, y, z, rx, ry, rz;
+        std::vector<double> x;
+        std::vector<double> y;
+        std::vector<double> z;
+        std::vector<double> rx;
+        std::vector<double> ry;
+        std::vector<double> rz;
         std::vector<std::string> servo_function_params;
 
         // Reads ros2 parameters into c++ variables
@@ -178,12 +185,12 @@ int main(int argc, char** argv)
 
         // Pack TAM rows into an eigen allocation matrix
         configuration.B.resize(6, static_cast<Eigen::Index>(N));
-        configuration.B.row(0) = Eigen::Map<Eigen::VectorXd>(x.data(), N).transpose();
-        configuration.B.row(1) = Eigen::Map<Eigen::VectorXd>(y.data(), N).transpose();
-        configuration.B.row(2) = Eigen::Map<Eigen::VectorXd>(z.data(), N).transpose();
-        configuration.B.row(3) = Eigen::Map<Eigen::VectorXd>(rx.data(), N).transpose();
-        configuration.B.row(4) = Eigen::Map<Eigen::VectorXd>(ry.data(), N).transpose();
-        configuration.B.row(5) = Eigen::Map<Eigen::VectorXd>(rz.data(), N).transpose();
+        configuration.B.row(0) = Eigen::Map<Eigen::VectorXd>(x.data(), static_cast<Eigen::Index>(N)).transpose();
+        configuration.B.row(1) = Eigen::Map<Eigen::VectorXd>(y.data(), static_cast<Eigen::Index>(N)).transpose();
+        configuration.B.row(2) = Eigen::Map<Eigen::VectorXd>(z.data(), static_cast<Eigen::Index>(N)).transpose();
+        configuration.B.row(3) = Eigen::Map<Eigen::VectorXd>(rx.data(), static_cast<Eigen::Index>(N)).transpose();
+        configuration.B.row(4) = Eigen::Map<Eigen::VectorXd>(ry.data(), static_cast<Eigen::Index>(N)).transpose();
+        configuration.B.row(5) = Eigen::Map<Eigen::VectorXd>(rz.data(), static_cast<Eigen::Index>(N)).transpose();
 
         // Convert arrays into per thruster config structs
         for (size_t i = 0; i < thruster_channels.size(); ++i)

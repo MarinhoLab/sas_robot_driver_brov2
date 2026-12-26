@@ -74,7 +74,7 @@ struct RobotDriverBrov2Configuration
     std::string battery_topic{"/mavros/battery"};                    ///< Topic for use_battery_telemetry
     std::string sim_batt_voltage_param{"SIM_BATT_VOLTAGE"};          ///< Simulated battery voltage parameter
 
-    double v_bus;  ///< Bus (battery) voltage
+    double v_bus{};  ///< Bus (battery) voltage
 
     bool set_battery_voltage{false};
     bool use_battery_telemetry{false};
@@ -100,7 +100,7 @@ public:
     // Prevent copies as usually drivers have threads
     RobotDriverBrov2(const RobotDriverBrov2&) = delete;
     RobotDriverBrov2() = delete;
-    ~RobotDriverBrov2();
+    ~RobotDriverBrov2() override;
 
     /**
      * @brief Constructor.
