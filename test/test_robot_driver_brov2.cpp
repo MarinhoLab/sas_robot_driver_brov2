@@ -72,7 +72,7 @@ public:
     {
         service_ = node_->create_service<SetParameters>(
             name + "/param/set_parameters",
-            [](const SetParameters::Request::SharedPtr request, SetParameters::Response::SharedPtr response)
+            [](const SetParameters::Request::SharedPtr& request, const SetParameters::Response::SharedPtr& response)
             {
                 response->results.resize(request->parameters.size());
                 for (auto& result : response->results)
@@ -81,7 +81,7 @@ public:
         subscription_ = node_->create_subscription<OverrideRCIn>(name + "/rc/override", rclcpp::QoS(1000),
                                                                  [this](const OverrideRCIn& message)
                                                                  {
-                                                                     std::scoped_lock lock(mutex_);
+                                                                     const std::scoped_lock lock(mutex_);
                                                                      overrides_.push_back(message);
                                                                  });
         publisher_ = node_->create_publisher<State>(name + "/state", rclcpp::QoS(10).transient_local());
@@ -109,7 +109,7 @@ public:
     /// The channels of all messages until now.
     std::vector<OverrideRCIn> get_overrides()
     {
-        std::scoped_lock lock(mutex_);
+        const std::scoped_lock lock(mutex_);
         return overrides_;
     }
 

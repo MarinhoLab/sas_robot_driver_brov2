@@ -51,14 +51,16 @@ double bivariate_poly(double F, double V, const std::vector<double>& c)
            c[8] * F * V2 + c[9] * V3 + c[10] * F4 + c[11] * F3 * V + c[12] * F2 * V2 + c[13] * F * V3;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 double force_to_pwm_linear(double F, double min_pwm, double max_pwm)
 {
-    double pwm = linear_poly(F);
+    const double pwm = linear_poly(F);
 
     return std::clamp(pwm, min_pwm, max_pwm);
 }
 
 double force_to_pwm_bivariate(double F, double V, const std::vector<double>& fwd, const std::vector<double>& rev,
+                              // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
                               int neutral_pwm, int deadband_pwm, double min_pwm, double max_pwm)
 {
     const double force_deadband_fwd_N = 0.40;

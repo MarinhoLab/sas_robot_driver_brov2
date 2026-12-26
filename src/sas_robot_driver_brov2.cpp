@@ -25,6 +25,7 @@
 
 #include "sas_robot_driver_brov2/sas_robot_driver_brov2.hpp"
 #include "sas_robot_driver_brov2/driver_thruster_mapping.hpp"
+
 #include <iostream>
 #include <limits>
 #include <cmath>
@@ -56,7 +57,7 @@ public:
 
     std::shared_ptr<rclcpp::Node>
         node;  // defines node as a Impl member variable and it points to the ROS object -> rclcpp::Node
-    std::chrono::steady_clock::time_point last_state_time{};
+    std::chrono::steady_clock::time_point last_state_time;
     std::shared_ptr<rclcpp::Publisher<mavros_msgs::msg::OverrideRCIn>>
         override_rc_pub;  //multiple things can own/point to the object
     std::unique_ptr<realtime_tools::RealtimePublisher<mavros_msgs::msg::OverrideRCIn>>
@@ -65,7 +66,7 @@ public:
     rclcpp::Subscription<mavros_msgs::msg::State>::SharedPtr mavros_state_sub;
     rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub;
 
-    Impl() {}
+    Impl() = default;
 };
 
 RobotDriverBrov2::RobotDriverBrov2(const RobotDriverBrov2Configuration& configuration,
@@ -76,7 +77,8 @@ RobotDriverBrov2::RobotDriverBrov2(const RobotDriverBrov2Configuration& configur
     impl_ = std::make_unique<RobotDriverBrov2::Impl>();
 
     const int n = static_cast<int>(configuration.thruster_configs.size());
-    Eigen::VectorXd limits_min(n), limits_max(n);
+    Eigen::VectorXd limits_min(n);
+    Eigen::VectorXd limits_max(n);
     for (int i = 0; i < n; ++i)
     {
         limits_min(i) = configuration_.thruster_configs[i].min_pwm;
@@ -85,7 +87,7 @@ RobotDriverBrov2::RobotDriverBrov2(const RobotDriverBrov2Configuration& configur
     joint_limits_ = {limits_min, limits_max};
 }
 
-RobotDriverBrov2::~RobotDriverBrov2() {}
+RobotDriverBrov2::~RobotDriverBrov2() = default;
 
 Eigen::VectorXd RobotDriverBrov2::get_joint_positions()
 {
@@ -193,7 +195,7 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
 
             const double Fi = std::clamp(f(i), cfg.f_min, cfg.f_max);
 
-            double pwm;
+            double pwm = NAN;
 
             if (configuration_.pwm_mapping == "linear")
             {
@@ -202,8 +204,8 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
             else if (configuration_.pwm_mapping == "bivariate")
             {
                 pwm = force_to_pwm_bivariate(Fi, V, configuration_.fwd_thrust_curve_coeffs,
-                                             configuration_.rev_thrust_curve_coeffs, cfg.neutral_pwm, cfg.deadband_pwm,
-                                             cfg.min_pwm, cfg.max_pwm);
+                                             configuration_.rev_thrust_curve_coeffs, cfg.neutral_pwm,
+                                             static_cast<int>(cfg.deadband_pwm), cfg.min_pwm, cfg.max_pwm);
             }
             else
             {
@@ -215,7 +217,7 @@ void RobotDriverBrov2::set_target_joint_torques(const Eigen::VectorXd& tau)
                 pwm = cfg.neutral_pwm;
             }
 
-            impl_->rt_override_rc_pub->msg_.channels[cfg.channel - 1] =
+            impl_->rt_override_rc_pub->msg_.channels.at(cfg.channel - 1) =
                 static_cast<uint16_t>(std::lround(pwm));  // write value into correct RC channel slot
             impl_->last_pwm_(i) = pwm;                    // stores the last commanded PWM per thruster for logging
         }
@@ -246,7 +248,7 @@ void RobotDriverBrov2::connect()
     {
         impl_->battery_sub = impl_->node->create_subscription<sensor_msgs::msg::BatteryState>(
             configuration_.battery_topic, rclcpp::SensorDataQoS(),
-            [this](sensor_msgs::msg::BatteryState::SharedPtr msg)
+            [this](const sensor_msgs::msg::BatteryState::ConstSharedPtr& msg)
             {
                 if (msg->present && std::isfinite(msg->voltage) && msg->voltage > 0.0)
                 {
@@ -285,7 +287,7 @@ void RobotDriverBrov2::connect()
     // Check MAVROS connection to ArduSub
     impl_->mavros_state_sub = impl_->node->create_subscription<mavros_msgs::msg::State>(
         configuration_.state_topic, rclcpp::SensorDataQoS(),
-        [this](mavros_msgs::msg::State::SharedPtr msg)
+        [this](const mavros_msgs::msg::State::ConstSharedPtr& msg)
         {
             impl_->mavros_connected = msg->connected;
             impl_->mavros_armed = msg->armed;
@@ -422,7 +424,7 @@ void RobotDriverBrov2::initialize()
                     throw std::runtime_error(
                         "Thruster channel out of range.");  // prevent accessing channels out of range.
 
-                impl_->rt_override_rc_pub->msg_.channels[idx] =
+                impl_->rt_override_rc_pub->msg_.channels.at(idx) =
                     cfg.neutral_pwm;  // override only this thruster’s channel with its neutral PWM value
                 impl_->last_pwm_(i) = cfg.neutral_pwm;  // internal bookkeeping of last commanded pwm
             }
@@ -472,7 +474,7 @@ void RobotDriverBrov2::deinitialize()
         if (idx < 0 || idx >= static_cast<int>(impl_->rt_override_rc_pub->msg_.channels.size()))
             throw std::runtime_error("Thruster channel out of range.");
 
-        impl_->rt_override_rc_pub->msg_.channels[idx] = cfg.neutral_pwm;
+        impl_->rt_override_rc_pub->msg_.channels.at(idx) = cfg.neutral_pwm;
         impl_->last_pwm_(i) = cfg.neutral_pwm;
     }
 
